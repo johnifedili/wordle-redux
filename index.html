@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wordle Redux - React</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #121213; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .app { text-align: center; }
+        h1 { font-size: 2rem; letter-spacing: 0.2em; margin-bottom: 24px; }
+        .board { display: flex; flex-direction: column; gap: 5px; margin-bottom: 30px; align-items: center; }
+        .row { display: flex; gap: 5px; }
+        .tile {
+            width: 58px; height: 58px; border: 2px solid #3a3a3c;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem; font-weight: bold; text-transform: uppercase;
+        }
+        .tile.correct { background: #538d4e; border-color: #538d4e; }
+        .tile.present { background: #b59f3b; border-color: #b59f3b; }
+        .tile.absent  { background: #3a3a3c; border-color: #3a3a3c; }
+        .tile.empty   { border-color: #3a3a3c; }
+        .keyboard { margin-top: 10px; }
+        .kb-row { display: flex; justify-content: center; gap: 5px; margin-bottom: 5px; }
+        .key {
+            min-width: 36px; height: 50px; border-radius: 4px; border: none;
+            font-size: 0.85rem; font-weight: bold; text-transform: uppercase;
+            display: flex; align-items: center; justify-content: center;
+            background: #818384; color: #fff; cursor: default;
+        }
+        .key.correct { background: #538d4e; }
+        .key.present { background: #b59f3b; }
+        .key.absent  { background: #3a3a3c; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script>
+    const e = React.createElement;
+    const ANSWER = "moody";
+    const GUESSES = ["might", "flood", "stray"];
+    const TOTAL_ROWS = 6;
+    const WORD_LENGTH = 5;
+    const KB_ROWS = [
+        ["q","w","e","r","t","y","u","i","o","p"],
+        ["a","s","d","f","g","h","j","k","l"],
+        ["z","x","c","v","b","n","m"]
+    ];
+
+    // Evaluate a guess against the answer, returns array of statuses
+    function evaluateGuess(guess, answer) {
+        const result = Array(WORD_LENGTH).fill("absent");
+        const answerArr = answer.split("");
+        const guessArr = guess.split("");
+        const used = Array(WORD_LENGTH).fill(false);
+
+        // First pass: correct
+        guessArr.forEach(function(letter, i) {
+            if (letter === answerArr[i]) {
+                result[i] = "correct";
+                used[i] = true;
+            }
+        });
+        // Second pass: present
+        guessArr.forEach(function(letter, i) {
+            if (result[i] === "correct") return;
+            const idx = answerArr.findIndex(function(a, j) { return a === letter && !used[j]; });
+            if (idx !== -1) {
+                result[i] = "present";
+                used[idx] = true;
+            }
+        });
+        return result;
+    }
+
+    // Compute letter statuses for keyboard (best status wins: correct > present > absent)
+    function getLetterStatuses(guesses, answer) {
+        const map = {};
+        const priority = { correct: 3, present: 2, absent: 1 };
+        guesses.forEach(function(guess) {
+            const statuses = evaluateGuess(guess, answer);
+            guess.split("").forEach(function(letter, i) {
+                const cur = map[letter];
+                if (!cur || priority[statuses[i]] > priority[cur]) {
+                    map[letter] = statuses[i];
+                }
+            });
+        });
+        return map;
+    }
+
+    // Tile component
+    function Tile(props) {
+        const cls = "tile" + (props.status ? " " + props.status : " empty");
+        return e("div", { className: cls }, props.letter || "");
+    }
+
+    // Row component
+    function Row(props) {
+        const tiles = Array.from({ length: WORD_LENGTH }, function(_, i) {
+            return e(Tile, { key: i, letter: props.letters[i] || "", status: props.statuses ? props.statuses[i] : null });
+        });
+        return e("div", { className: "row" }, tiles);
+    }
+
+    // Board component
+    function Board(props) {
+        const rows = Array.from({ length: TOTAL_ROWS }, function(_, i) {
+            if (i < props.guesses.length) {
+                const guess = props.guesses[i];
+                const statuses = evaluateGuess(guess, props.answer);
+                return e(Row, { key: i, letters: guess.split(""), statuses: statuses });
+            }
+            return e(Row, { key: i, letters: [], statuses: null });
+        });
+        return e("div", { className: "board" }, rows);
+    }
+
+    // Keyboard component
+    function Keyboard(props) {
+        const letterStatuses = getLetterStatuses(props.guesses, props.answer);
+        const kbRows = KB_ROWS.map(function(row, ri) {
+            const keys = row.map(function(letter) {
+                const cls = "key" + (letterStatuses[letter] ? " " + letterStatuses[letter] : "");
+                return e("div", { className: cls, key: letter }, letter);
+            });
+            return e("div", { className: "kb-row", key: ri }, keys);
+        });
+        return e("div", { className: "keyboard" }, kbRows);
+    }
+
+    // App component
+    function App() {
+        return e("div", { className: "app" },
+            e("h1", null, "Wordle"),
+            e(Board, { guesses: GUESSES, answer: ANSWER }),
+            e(Keyboard, { guesses: GUESSES, answer: ANSWER })
+        );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(e(App));
+    </script>
+</body>
+</html>'''
+
